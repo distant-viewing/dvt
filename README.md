@@ -1,6 +1,6 @@
 # Distant Viewing Toolkit for the Analysis of Visual Culture
 
-[![PyPI pyversions](https://img.shields.io/pypi/pyversions/dvt.svg)](https://pypi.python.org/pypi/dvt/) [![PyPI version shields.io](https://img.shields.io/pypi/v/dvt.svg)](https://pypi.python.org/pypi/dvt/) [![PyPI status shields.io](https://img.shields.io/pypi/status/dvt)](https://pypi.python.org/pypi/dvt/) [![DOI](https://joss.theoj.org/papers/10.21105/joss.01800/status.svg)](https://doi.org/10.21105/joss.01800)
+[![PyPI version shields.io](https://img.shields.io/pypi/v/dvt.svg)](https://pypi.python.org/pypi/dvt/) [![DOI](https://joss.theoj.org/papers/10.21105/joss.01800/status.svg)](https://doi.org/10.21105/joss.01800)
 
 The Distant Viewing Toolkit is a Python package that facilitates the
 computational analysis of still and moving images. It takes a video, an
@@ -9,15 +9,11 @@ parquet file: the shots of a video, the faces and heads in each frame, image
 embeddings, the words spoken, and more. Each table is made by one annotator,
 and the annotators are listed below.
 
-Version 2 of the toolkit is a rewrite, and nothing written for version 1
-runs on it.
-
 More information about the toolkit and project is available on the
 following pages:
 
 * Example analysis using aggregated metadata: ["Visual Style in Two Network Era Sitcoms"](https://culturalanalytics.org/article/11045-visual-style-in-two-network-era-sitcoms)
 * Theory of the project: ["Distant Viewing: Analyzing Large Visual Corpora."](https://doi.org/10.1093/llc/fqz013)
-* Software Whitepaper: [A Python Package for the Analysis of Visual Culture](https://doi.org/10.21105/joss.01800)
 
 If you have any trouble using the toolkit, please open a
 [GitHub issue](https://github.com/distant-viewing/dvt/issues). If you
@@ -38,7 +34,7 @@ head detector, and `audio` the annotators that read the sound. `all` brings
 every one. Without an extra the package is `dvt.tools` alone, which reads a
 media file without a model.
 
-The annotators load their models from one directory, and the models are
+The annotators load their models from one directory. The models are
 downloaded once, before anything is annotated:
 
 ```
@@ -76,8 +72,7 @@ tables = dvt.annotate("film.mp4", out="out", annotators=["metadata", "frames", "
 tables["shots"]
 ```
 
-With no `out` nothing is kept but the tables returned, and with no
-`annotators` every one that fits the input runs. `models` names the model
+With no `out` only the tables are returned. `models` names the model
 directory.
 
 ## Images
