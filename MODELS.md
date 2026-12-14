@@ -20,7 +20,7 @@ dvt models check --models /path/to/models
 `--annotators frames,dino2,face` keeps either to the models those annotators
 load. A download needs the extra that installs its annotator, and `fetch`
 names the extra when it is missing. All of the models together are about
-12 GB.
+18 GB.
 
 An annotator never downloads anything. It reads the directory as it stands
 and stops when its model is not there. On a machine with no network, run
@@ -29,39 +29,54 @@ and stops when its model is not there. On a machine with no network, run
 
 ## What the directory holds
 
-| Annotator      | Under the model directory                        |   Size | Comes from                             |
-|----------------|--------------------------------------------------|-------:|----------------------------------------|
-| `frames`       | `detect_shots.pt`                                |  29 MB | `distant-viewing/dvt-models`           |
-| `dino2`        | `models--facebook--dinov2-large/`                | 1.1 GB | `facebook/dinov2-large`                |
-| `siglip2`      | `models--google--siglip2-so400m-patch16-naflex/` | 4.3 GB | `google/siglip2-so400m-patch16-naflex` |
-| `siglip2_base` | `models--google--siglip2-base-patch16-224/`      | 1.4 GB | `google/siglip2-base-patch16-224`      |
-| `face`         | `insightface/models/buffalo_l/`                  | 601 MB | the insightface `buffalo_l` pack       |
-| `yolo`         | `yolo26l_heads.pt`                               |  53 MB | `distant-viewing/dvt-models`           |
-| `audioseg`     | `audio-separator/`                               | 1.2 GB | the `audio-separator` package          |
-| `words`        | `whisper-large-v3-ct2/`                          | 2.9 GB | `Systran/faster-whisper-large-v3`      |
-| `words`        | `torch/hub/checkpoints/`                         | 360 MB | torchaudio, one aligner a language     |
-| `words`        | `nltk_data/tokenizers/punkt_tab/`                |  11 MB | nltk                                   |
-| `laughter`     | `laughter/`                                      | 1.2 MB | `distant-viewing/dvt-models`           |
+| Annotator        | Under the model directory                             |   Size | Comes from                                  |
+|------------------|-------------------------------------------------------|-------:|---------------------------------------------|
+| `frames`         | `detect_shots.pt`                                     |  29 MB | `distant-viewing/dvt-models`                |
+| `dino2`          | `models--facebook--dinov2-large/`                     | 1.1 GB | `facebook/dinov2-large`                     |
+| `siglip2`        | `models--google--siglip2-so400m-patch16-naflex/`      | 4.3 GB | `google/siglip2-so400m-patch16-naflex`      |
+| `siglip2_base`   | `models--google--siglip2-base-patch16-224/`           | 1.4 GB | `google/siglip2-base-patch16-224`           |
+| `dino2_imagenet` | `models--facebook--dinov2-large-imagenet1k-1-layer/`  | 1.2 GB | `facebook/dinov2-large-imagenet1k-1-layer`  |
+| `dfine`          | `models--ustc-community--dfine-xlarge-coco/`          | 240 MB | `ustc-community/dfine-xlarge-coco`          |
+| `florence2`      | `models--florence-community--Florence-2-large-ft/`    | 1.5 GB | `florence-community/Florence-2-large-ft`    |
+| `depth`          | `models--depth-anything--Depth-Anything-V2-Small-hf/` |  99 MB | `depth-anything/Depth-Anything-V2-Small-hf` |
+| `eomt`           | `models--tue-mps--ade20k_semantic_eomt_large_512/`    | 1.3 GB | `tue-mps/ade20k_semantic_eomt_large_512`    |
+| `find`           | `models--IDEA-Research--grounding-dino-base/`         | 930 MB | `IDEA-Research/grounding-dino-base`         |
+| `find`           | `models--facebook--sam2.1-hiera-large/`               | 900 MB | `facebook/sam2.1-hiera-large`               |
+| `face`           | `insightface/models/buffalo_l/`                       | 601 MB | the insightface `buffalo_l` pack            |
+| `yolo`           | `yolo26l_heads.pt`                                    |  53 MB | `distant-viewing/dvt-models`                |
+| `audioseg`       | `audio-separator/`                                    | 1.2 GB | the `audio-separator` package               |
+| `words`          | `whisper-large-v3-ct2/`                               | 2.9 GB | `Systran/faster-whisper-large-v3`           |
+| `words`          | `torch/hub/checkpoints/`                              | 360 MB | torchaudio, one aligner a language          |
+| `words`          | `nltk_data/tokenizers/punkt_tab/`                     |  11 MB | nltk                                        |
+| `laughter`       | `laughter/`                                           | 1.2 MB | `distant-viewing/dvt-models`                |
 
-A name with a slash is a repository on the Hugging Face hub. The other
+A name with a slash is a repository on the Hugging Face hub. `find` is not
+an annotator: it names the two models `dvt.find` runs. The other
 annotators load no model. `tracks` reads the tables of `face` and `yolo`,
 and `praat` and `laughter` read the speech that `audioseg` separates.
 
 ## Pinned revisions
 
 Every model from the hub is fetched at a fixed commit, so that a table made
-next year comes from the weights that made it this year. The embedding
-models are pinned in `dvt/pins.py`, and the annotators load the revision
+next year comes from the weights that made it this year. The models the
+annotators load through transformers are pinned in `dvt/pins.py`, and the annotators load the revision
 that `fetch` downloads. Whisper and the toolkit's own weights are pinned in
 `dvt/fetch.py`.
 
-| Repository                             | Revision                                   |
-|----------------------------------------|--------------------------------------------|
-| `facebook/dinov2-large`                | `47b73eefe95e8d44ec3623f8890bd894b6ea2d6c` |
-| `google/siglip2-so400m-patch16-naflex` | `cc24074f717b612951c2dead130904ab9b65a81e` |
-| `google/siglip2-base-patch16-224`      | `75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2` |
-| `Systran/faster-whisper-large-v3`      | `edaa852ec7e145841d8ffdb056a99866b5f0a478` |
-| `distant-viewing/dvt-models`           | `1a21874c6d0b7daafa7ed0353c6e602d79c1ffd8` |
+| Repository                                  | Revision                                   |
+|---------------------------------------------|--------------------------------------------|
+| `facebook/dinov2-large`                     | `47b73eefe95e8d44ec3623f8890bd894b6ea2d6c` |
+| `google/siglip2-so400m-patch16-naflex`      | `cc24074f717b612951c2dead130904ab9b65a81e` |
+| `google/siglip2-base-patch16-224`           | `75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2` |
+| `facebook/dinov2-large-imagenet1k-1-layer`  | `79cf9d0226152e87b99d4327dc0d274556ac4e5b` |
+| `ustc-community/dfine-xlarge-coco`          | `ea4f6be7350bbe3c199ec6febc74168346cb5a68` |
+| `florence-community/Florence-2-large-ft`    | `26b734a54fdfbf9c398351eedfabb7f27fc470b7` |
+| `depth-anything/Depth-Anything-V2-Small-hf` | `5426e4f0f36572d16453bbda7a8389317b1bef99` |
+| `tue-mps/ade20k_semantic_eomt_large_512`    | `aeb262f5a0bc609236d27f1277c3173ce57aeb27` |
+| `IDEA-Research/grounding-dino-base`         | `12bdfa3120f3e7ec7b434d90674b3396eccf88eb` |
+| `facebook/sam2.1-hiera-large`               | `665f8e2ad61cf5f53d65644ff27c8ee525124610` |
+| `Systran/faster-whisper-large-v3`           | `edaa852ec7e145841d8ffdb056a99866b5f0a478` |
+| `distant-viewing/dvt-models`                | `1a21874c6d0b7daafa7ed0353c6e602d79c1ffd8` |
 
 The insightface pack, the separation models, the torchaudio aligners and
 the nltk data have no revision to pin. Each is whatever its library serves
@@ -149,6 +164,12 @@ from the source it names in November 2026.
 |-------------------------------------|-----------------------------------------|
 | TransNetV2, `detect_shots.pt`       | MIT                                     |
 | DINOv2 and both SigLIP2 models      | Apache 2.0                              |
+| DINOv2's ImageNet classifier        | Apache 2.0                              |
+| D-FINE, trained on COCO alone       | Apache 2.0                              |
+| Florence-2                          | MIT                                     |
+| Depth Anything V2 Small             | Apache 2.0                              |
+| EoMT, trained on ADE20K             | MIT                                     |
+| Grounding DINO and SAM 2.1          | Apache 2.0                              |
 | Whisper, as converted by Systran    | MIT                                     |
 | the aligner for English             | MIT                                     |
 | the aligners for fr, de, es and it  | CC BY-NC 4.0                            |
@@ -178,6 +199,18 @@ English one was published by the authors of wav2vec 2.0 under the MIT
 license, and that the French, German, Spanish and Italian ones were
 published by the authors of VoxPopuli under CC BY-NC 4.0. An aligner from
 the hub has the terms its repository states.
+
+**The classifier and the detector.** Both were chosen for their terms.
+ConvNeXt V2's authors publish its ImageNet weights under CC BY-NC, and
+D-FINE's authors say that its weights trained with Objects365, the `obj365`
+and `obj2coco` checkpoints, may be bound by that dataset's terms. The
+DINOv2 classifier is under the Apache 2.0 license with its weights, and the
+D-FINE weights used here were trained on COCO alone.
+
+**Depth.** Only the small Depth Anything V2 model is under the Apache 2.0
+license; its authors publish the base and large models, and those of
+Depth Anything 3, under CC BY-NC 4.0. The `depth` annotator uses the small
+one.
 
 **The separation models.** `audioseg` runs `htdemucs_ft`, from Demucs,
 which is under the MIT license, and `vocals_mel_band_roformer.ckpt`, whose

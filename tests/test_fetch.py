@@ -46,7 +46,8 @@ def fetched(models: Path, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, tu
 
 
 def test_every_model_belongs_to_an_annotator() -> None:
-    assert set(fetch.MODELS) <= set(ANNOTATORS)
+    # find is dvt.find, which runs two models and is not an annotator
+    assert set(fetch.MODELS) <= {*ANNOTATORS, "find"}
     assert {m.extra for m in fetch.MODELS.values()} == {"video", "face", "yolo", "audio"}
 
 

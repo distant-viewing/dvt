@@ -17,7 +17,9 @@ import torch.nn.functional as F
 from transformers import (
     AutoImageProcessor,
     AutoModel,
+    GemmaTokenizer,
     Siglip2VisionModel,
+    SiglipModel,
     SiglipVisionModel,
 )
 
@@ -212,6 +214,57 @@ class SiglipBaseStage(EmbeddingStage):
 
     def _features(self, pixel_values: torch.Tensor) -> torch.Tensor:
         return self.model(pixel_values=pixel_values).pooler_output
+
+
+# SigLIP2 reads text in pieces of 64, padded to that length, and was
+# trained on lower-case text.
+TEXT_LENGTH = 64
+
+
+def text_embeddings(texts: Sequence[str]) -> pl.DataFrame:
+    """The SigLIP2 base embeddings of the texts, made to be compared with
+    those siglip2_base gives an image: a row a text, with the text as given
+    and its embedding, scaled to a length of 1. Every row also has the
+    model's `scale` and `bias`, the two trained numbers that turn the
+    likeness of an image and a text, the product of their embeddings,
+    into the probability that the text describes the image:
+    1 / (1 + exp(-(scale * likeness + bias)))."""
+    revision = pins.HUB[SiglipBaseStage.MODEL]
+    # The tokenizer is named outright: the model's config says siglip, for
+    # which AutoTokenizer wants sentencepiece, while the files hold the
+    # Gemma tokenizer that SigLIP2 uses.
+    tokenizer = GemmaTokenizer.from_pretrained(
+        SiglipBaseStage.MODEL, revision=revision, cache_dir=config.models()
+    )
+    with quiet_partial_load():
+        model = SiglipModel.from_pretrained(
+            SiglipBaseStage.MODEL, revision=revision, cache_dir=config.models()
+        )
+    on_device(model)
+    tokens = tokenizer(
+        [text.lower() for text in texts],
+        padding="max_length",
+        max_length=TEXT_LENGTH,
+        truncation=True,
+        return_tensors="pt",
+    )
+    with torch.no_grad():
+        features = model.get_text_features(input_ids=tokens["input_ids"].to(TORCH_DEVICE))
+        pooled = None if isinstance(features, tuple) else features.pooler_output
+        if pooled is None:
+            raise TypeError("SigLIP2 gave no pooled output for the texts")
+        embeddings = F.normalize(pooled, dim=1).cpu().numpy()
+        scale = float(model.logit_scale.exp())
+        bias = float(model.logit_bias)
+    width = embeddings.shape[1]
+    return pl.DataFrame(
+        {
+            "text": pl.Series(list(texts), dtype=pl.String),
+            "embedding": pl.Series(embeddings, dtype=pl.Array(pl.Float32, width)),
+            "scale": pl.Series([scale] * len(texts), dtype=pl.Float64),
+            "bias": pl.Series([bias] * len(texts), dtype=pl.Float64),
+        }
+    )
 
 
 def write_embeddings(

@@ -30,8 +30,9 @@ pip install "dvt[all]"
 
 The extras choose which annotators can run. `video` brings the annotators
 that read the picture, `face` the face annotator and the tracks, `yolo` the
-head detector, and `audio` the annotators that read the sound. `all` brings
-every one. Without an extra the package is `dvt.tools` alone, which reads a
+head detector, and `audio` the annotators that read the sound. `voice` is
+the part of `audio` that `dvt.voice` needs: Praat, and no models. `all`
+brings every one. Without an extra the package is `dvt.tools` alone, which reads a
 media file without a model.
 
 The annotators load their models from one directory. The models are
@@ -87,26 +88,34 @@ A path is taken as an image when it ends in `.jpg`, `.jpeg`, `.png`, `.webp`,
 Every image under the directory is read, however deep, in the order of
 their sorted paths. Anything else is read as a video.
 
-Five annotators read a single picture, and they are the ones an image has:
-`dino2`, `siglip2`, `siglip2_base`, `face` and `yolo`. All five run when
-`--annotators` names none, so the models of all five have to be in the model
-directory; `dvt models fetch --annotators dino2,face` brings only those of
-the two. Naming any other annotator for an image is an error.
+Ten annotators read a single picture, and they are the ones an image has:
+`dino2`, `siglip2`, `siglip2_base`, `dino2_imagenet`, `dfine`, `florence2`,
+`depth`, `eomt`, `face` and `yolo`. All ten run when `--annotators` names
+none, so the models of all ten have to be in the model directory;
+`dvt models fetch --annotators dino2,face` brings only those of the two.
+Naming any other annotator for an image is an error.
 
 The tables go to `out/annotations/poster/` for the image `poster.jpg` and
 to `out/annotations/posters/` for the directory `posters/`. The images of a
 directory share one set of tables:
 
-| Table                  | Rows                                               |
-|------------------------|----------------------------------------------------|
-| `images.parquet`       | one an image: its `path`, `width` and `height`     |
-| `dino2.parquet`        | one an image, with its embedding                   |
-| `siglip2.parquet`      | one an image, with its embedding                   |
-| `siglip2_base.parquet` | one an image, with its embedding                   |
-| `face.parquet`         | one a face found, with its box and its embedding   |
-| `yolo.parquet`         | one a head found, with its box                     |
+| Table                    | Rows                                             |
+|--------------------------|--------------------------------------------------|
+| `images.parquet`         | one an image: its `path`, `width` and `height`   |
+| `dino2.parquet`          | one an image, with its embedding                 |
+| `siglip2.parquet`        | one an image, with its embedding                 |
+| `siglip2_base.parquet`   | one an image, with its embedding                 |
+| `dino2_imagenet.parquet` | five an image: its likeliest ImageNet categories |
+| `dfine.parquet`          | one an object found, with its category and box   |
+| `florence2.parquet`      | one an image, with a caption and a description   |
+| `depth.parquet`          | one an image, with its depth map                 |
+| `eomt.parquet`           | one a kind of region found, with its mask        |
+| `face.parquet`           | one a face found, with its box and its embedding |
+| `yolo.parquet`           | one a head found, with its box                   |
 
-Each table has a `path` column where that of a video has `frame`. The path
+Each table has a `path` column where that of a video has `frame`. The depth
+maps and the masks are held in the table as the bytes of PNG files, the
+size of the image: `PIL.Image.open(io.BytesIO(data))` opens one. The path
 is stated from the directory given, as in `1950s/poster_012.jpg`, and a
 single image is stated by its file name. An image that cannot be read stays
 in `images.parquet` with no width or height and has no row in the others.
@@ -122,28 +131,92 @@ tables["images"]
 tables["dino2"]
 ```
 
+### Finding what a prompt describes
+
+`dvt.find` finds what written prompts describe in an image or a directory
+of images. Grounding DINO draws a box around everything that matches one
+of the prompts, and SAM 2.1 fills in the outline of each. What it finds
+depends on the prompts, so it is not an annotator, and its models are
+fetched with `dvt models fetch --annotators find`:
+
+```python
+import dvt
+
+found = dvt.find("posters/", ["a hat", "a horse"], threshold=0.3)
+```
+
+The table has a row for everything found: the image's `path`, the prompt it
+matched best as its `label`, its `score`, the corners of its box in
+pixels, the `proportion` of the image its outline covers, and the outline
+as the bytes of a PNG file, white inside and black outside.
+
+### Measuring a voice
+
+`dvt.voice` makes the measurements of the `praat` annotator on the
+soundtrack of a video or an audio file as it is, without separating the
+speech from music and noise first, as the annotator does with `audioseg`.
+It is much quicker and needs no model, only ffmpeg and the `voice` extra
+(`pip install "dvt[voice]"`), which is much smaller than `audio`; but
+music, noise and voices speaking at once disturb the measurements:
+
+```python
+import dvt
+
+voice = dvt.voice("film.mp4")
+```
+
+The table has the columns of `praat.parquet`, a row for every 10 ms: the
+pitch, loudness and harmonics-to-noise ratio, the first four formants and
+their bandwidths, the shape of the spectrum, and the jitter and shimmer of
+each stretch of voice.
+
+### Text
+
+`dvt.embed_text` embeds text with the model of `siglip2_base`, in the same
+space as the embeddings that annotator gives images and frames, so that a
+description can be used to search them. It needs only the `siglip2_base`
+model:
+
+```python
+import dvt
+
+images = dvt.annotate("posters/", annotators=["siglip2_base"])["siglip2_base"]
+texts = dvt.embed_text(["a crowd in the street", "a portrait"])
+```
+
+The table has one row a text: the `text` as given and its `embedding`.
+Both kinds of embedding have a length of 1, so the product of a text's and
+an image's says how well the text describes the image. Every row also has
+the model's `scale` and `bias`, which turn that product into the probability
+that it does: `1 / (1 + exp(-(scale * product + bias)))`.
+
 ## Annotators
 
-| Annotator      | Writes                         | What it holds                                              |
-|----------------|--------------------------------|------------------------------------------------------------|
-| `metadata`     | `metadata.parquet`             | the frame size, the crop, the aspect and the language      |
-| `letterbox`    | `letterbox.parquet`            | the black bars around the picture                          |
-| `chroma`       | `chroma.parquet`               | colour or black and white                                  |
-| `chapters`     | `chapters.parquet`             | the chapters in the file                                   |
-| `subtitles`    | `subtitles.parquet`            | the text subtitles in the file                             |
-| `frames`       | `frames.parquet`               | one row a frame, with the shot boundary TransNetV2 gives   |
-| `shots`        | `shots.parquet`                | the frames cut into shots, and what each shot looks like   |
-| `frames_r720`  | `frames/`                      | frames of each shot saved as images                        |
-| `dino2`        | `dino2.parquet`                | DINOv2 embeddings of the sampled frames                    |
-| `siglip2`      | `siglip2.parquet`              | SigLIP2 embeddings of the sampled frames                   |
-| `siglip2_base` | `siglip2_base.parquet`         | the same from the smaller SigLIP2 model                    |
-| `face`         | `face.parquet`                 | SCRFD face detection and an ArcFace embedding, every frame |
-| `yolo`         | `yolo.parquet`                 | the heads detected in every frame                          |
-| `tracks`       | `tracks.parquet`               | head and face tracks within shots, one embedding a track   |
-| `audioseg`     | `audioseg_intervals.parquet`   | the sound separated into stems, and where the speech is    |
-| `words`        | `words.parquet`                | the words spoken, each with its time                       |
-| `praat`        | `praat.parquet`                | phonetic measurement of the speech, frame by frame         |
-| `laughter`     | `laughter.parquet`             | laughter heard between lines                               |
+| Annotator        | Writes                       | What it holds                                                  |
+|------------------|------------------------------|----------------------------------------------------------------|
+| `metadata`       | `metadata.parquet`           | the frame size, the crop, the aspect and the language          |
+| `letterbox`      | `letterbox.parquet`          | the black bars around the picture                              |
+| `chroma`         | `chroma.parquet`             | colour or black and white                                      |
+| `chapters`       | `chapters.parquet`           | the chapters in the file                                       |
+| `subtitles`      | `subtitles.parquet`          | the text subtitles in the file                                 |
+| `frames`         | `frames.parquet`             | one row a frame, with the shot boundary TransNetV2 gives       |
+| `shots`          | `shots.parquet`              | the frames cut into shots, and what each shot looks like       |
+| `frames_r720`    | `frames/`                    | frames of each shot saved as images                            |
+| `dino2`          | `dino2.parquet`              | DINOv2 embeddings of the sampled frames                        |
+| `siglip2`        | `siglip2.parquet`            | SigLIP2 embeddings of the sampled frames                       |
+| `siglip2_base`   | `siglip2_base.parquet`       | the same from the smaller SigLIP2 model                        |
+| `dino2_imagenet` | `dino2_imagenet.parquet`     | the five likeliest ImageNet categories of the sampled frames   |
+| `dfine`          | `dfine.parquet`              | the COCO objects D-FINE finds in the sampled frames            |
+| `florence2`      | `florence2.parquet`          | a Florence-2 caption and description of the sampled frames     |
+| `depth`          | `depth.parquet`              | a Depth Anything V2 depth map of the sampled frames            |
+| `eomt`           | `eomt.parquet`               | the regions EoMT finds in the sampled frames, with their masks |
+| `face`           | `face.parquet`               | SCRFD face detection and an ArcFace embedding, every frame     |
+| `yolo`           | `yolo.parquet`               | the heads detected in every frame                              |
+| `tracks`         | `tracks.parquet`             | head and face tracks within shots, one embedding a track       |
+| `audioseg`       | `audioseg_intervals.parquet` | the sound separated into stems, and where the speech is        |
+| `words`          | `words.parquet`              | the words spoken, each with its time                           |
+| `praat`          | `praat.parquet`              | phonetic measurement of the speech, frame by frame             |
+| `laughter`       | `laughter.parquet`           | laughter heard between lines                                   |
 
 `metadata` runs first, and the others are checked against what it records.
 `tracks` reads the tables of `shots`, `face` and `yolo`. `words`, `praat` and

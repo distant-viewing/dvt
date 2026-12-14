@@ -26,6 +26,7 @@ from .sampling import FrameStage, decoded_frames, sample_grid, stage_gates
 from .saved_frames import FramesStage
 from .shots import create_shots
 from .tools.values import StrPath
+from .vision import DepthStage, DFineStage, EomtStage, FlorenceStage, ImageNetStage
 from .yolo import YoloStage
 
 if TYPE_CHECKING:
@@ -37,6 +38,11 @@ FRAME_STAGES: dict[str, type[FrameStage]] = {
     "dino2": DinoStage,
     "siglip2": SiglipStage,
     "siglip2_base": SiglipBaseStage,
+    "dino2_imagenet": ImageNetStage,
+    "dfine": DFineStage,
+    "florence2": FlorenceStage,
+    "depth": DepthStage,
+    "eomt": EomtStage,
     "face": FaceStage,
     "yolo": YoloStage,
 }

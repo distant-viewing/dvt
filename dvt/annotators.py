@@ -36,6 +36,11 @@ ANNOTATORS = {
     "dino2": Annotator(("dino2.parquet",), "mp4", GPU, ("shots",)),
     "siglip2": Annotator(("siglip2.parquet",), "mp4", GPU, ("metadata", "shots")),
     "siglip2_base": Annotator(("siglip2_base.parquet",), "mp4", GPU, ("metadata", "shots")),
+    "dino2_imagenet": Annotator(("dino2_imagenet.parquet",), "mp4", GPU, ("metadata", "shots")),
+    "dfine": Annotator(("dfine.parquet",), "mp4", GPU, ("shots",)),
+    "florence2": Annotator(("florence2.parquet",), "mp4", GPU, ("metadata", "shots")),
+    "depth": Annotator(("depth.parquet",), "mp4", GPU, ("metadata", "shots")),
+    "eomt": Annotator(("eomt.parquet",), "mp4", GPU, ("metadata", "shots")),
     "face": Annotator(("face.parquet",), "mp4", GPU),
     "yolo": Annotator(("yolo.parquet",), "mp4", GPU),
     "tracks": Annotator(
@@ -92,7 +97,18 @@ SOURCES = ("mp4", "m4a", "audioseg", "stems")
 # The annotators that read one picture at a time and nothing else, which
 # are the ones an image has. The others need the frames around a frame, or
 # the sound.
-IMAGE_ANNOTATORS = ("dino2", "siglip2", "siglip2_base", "face", "yolo")
+IMAGE_ANNOTATORS = (
+    "dino2",
+    "siglip2",
+    "siglip2_base",
+    "dino2_imagenet",
+    "dfine",
+    "florence2",
+    "depth",
+    "eomt",
+    "face",
+    "yolo",
+)
 
 
 def outputs_of(name: str) -> tuple[str, ...]:

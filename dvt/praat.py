@@ -2,6 +2,7 @@
 
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -205,6 +206,43 @@ def _blocks(duration: float) -> list[tuple[float, float]]:
     return list(zip(edges, ends, strict=True))
 
 
+def _measured(duration: float, read: Callable[[float, float], parselmouth.Sound]) -> pl.DataFrame:
+    """The frames of a sound `duration` seconds long, measured in blocks of
+    BLOCK_SEC with MARGIN_SEC to either side; read(lo, hi) gives the sound
+    between lo and hi seconds."""
+    columns: dict[str, list[Floats]] = {name: [] for name in SCHEMA}
+    for a, b in _blocks(duration):
+        lo = max(0.0, a - MARGIN_SEC)
+        hi = min(duration, b + MARGIN_SEC)
+        block = read(lo, hi)
+
+        grid = np.arange(a - lo, b - lo, TIME_STEP)
+        frames = _block_frames(block, grid)
+        columns["time"].append(grid + lo)
+        for name, values in frames.items():
+            columns[name].append(values)
+
+    return pl.DataFrame(
+        {name: np.concatenate(parts) for name, parts in columns.items()},
+        schema=SCHEMA,
+    ).with_columns(pl.col(pl.Float32).fill_nan(None))
+
+
+def measure(samples: Floats, rate: int) -> pl.DataFrame:
+    """The frames of a sound held in memory, one channel at `rate`, as
+    process_praat measures a stem; empty when it is shorter than
+    MIN_BLOCK_SEC."""
+    duration = len(samples) / rate
+    if duration < MIN_BLOCK_SEC:
+        return pl.DataFrame(schema=SCHEMA)
+
+    def read(lo: float, hi: float) -> parselmouth.Sound:
+        part = samples[int(round(lo * rate)) : int(round(hi * rate))]
+        return parselmouth.Sound(part, sampling_frequency=rate)
+
+    return _measured(duration, read)
+
+
 def process_praat(stem: Path, od: Path, start: float | None = None) -> None:
     """`start` is where the sound begins on the mp4's timeline, from
     audio_clock.start; the frames are written on that clock."""
@@ -226,22 +264,7 @@ def process_praat(stem: Path, od: Path, start: float | None = None) -> None:
         return
 
     log_status(od, f"Measuring {duration / 60:.1f} min of speech stem")
-    columns: dict[str, list[Floats]] = {name: [] for name in SCHEMA}
-    for a, b in _blocks(duration):
-        lo = max(0.0, a - MARGIN_SEC)
-        hi = min(duration, b + MARGIN_SEC)
-        block = _read_block(stem, info.samplerate, lo, hi)
-
-        grid = np.arange(a - lo, b - lo, TIME_STEP)
-        frames = _block_frames(block, grid)
-        columns["time"].append(grid + lo)
-        for name, values in frames.items():
-            columns[name].append(values)
-
-    df = pl.DataFrame(
-        {name: np.concatenate(parts) for name, parts in columns.items()},
-        schema=SCHEMA,
-    ).with_columns(pl.col(pl.Float32).fill_nan(None))
+    df = _measured(duration, lambda lo, hi: _read_block(stem, info.samplerate, lo, hi))
     audio_clock.write(df, "praat", out_path, start)
 
     voiced = df["f0_hz"].is_not_null().sum()

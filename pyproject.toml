@@ -53,8 +53,17 @@ yolo = [
     "dvt[video]",
     "ultralytics>=8.4.117",
 ]
+# dvt.voice: the measurements of the praat annotator, made on a soundtrack
+# as it is, with no model. A Praat build with a Python binding, so the
+# numbers are the ones the phonetics literature reports rather than a
+# reimplementation of them; parselmouth 0.4.7 embeds Praat 6.1.38.
+voice = [
+    "praat-parselmouth>=0.4.7",
+    "soundfile>=0.13",
+]
 # The audio annotators: audioseg, words, praat and laughter.
 audio = [
+    "dvt[voice]",
     "pyarrow>=23.0.0",
     "scipy>=1.17.1",
     "torch>=2.8",
@@ -67,11 +76,6 @@ audio = [
     "silero-vad>=6.2.1",
     # Stem separation and activity detection (audioseg).
     "audio-separator>=0.44.2",
-    # Phonetic measurement over the separated speech stem (praat). A Praat
-    # build with a Python binding, so the numbers are the ones the phonetics
-    # literature reports rather than a reimplementation of them; parselmouth
-    # 0.4.7 embeds Praat 6.1.38.
-    "praat-parselmouth>=0.4.7",
     "onnxruntime>=1.27.0",
     # Imported here and brought by the libraries above as well.
     "soundfile>=0.13",
@@ -291,7 +295,7 @@ strict = [
     "dvt/frames.py", "dvt/sampling.py", "dvt/saved_frames.py",
     "dvt/shots.py", "dvt/video.py", "dvt/bytetrack",
     "dvt/tracks.py", "dvt/yolo.py", "dvt/words.py",
-    "dvt/align_paths.py", "dvt/face.py",
+    "dvt/align_paths.py", "dvt/face.py", "dvt/vision.py", "dvt/grounding.py",
     "dvt/audioseg.py", "dvt/praat.py", "dvt/laughter.py", "dvt/fetch.py", "dvt/pins.py", "dvt/images.py", "dvt/api.py",
     "dvt/tools", "tests",
 ]

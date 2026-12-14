@@ -87,6 +87,16 @@ def hub(repo: str) -> Callable[[Sequence[str]], None]:
     return fetch
 
 
+def both(
+    first: Callable[[Sequence[str]], None], second: Callable[[Sequence[str]], None]
+) -> Callable[[Sequence[str]], None]:
+    def fetch(languages: Sequence[str]) -> None:
+        first(languages)
+        second(languages)
+
+    return fetch
+
+
 def face(languages: Sequence[str]) -> None:
     from insightface.utils.storage import ensure_available
 
@@ -133,6 +143,40 @@ MODELS = {
     "siglip2_base": Model(
         (hub_dir("google/siglip2-base-patch16-224"),),
         hub("google/siglip2-base-patch16-224"),
+        "video",
+    ),
+    "dino2_imagenet": Model(
+        (hub_dir("facebook/dinov2-large-imagenet1k-1-layer"),),
+        hub("facebook/dinov2-large-imagenet1k-1-layer"),
+        "video",
+    ),
+    "dfine": Model(
+        (hub_dir("ustc-community/dfine-xlarge-coco"),),
+        hub("ustc-community/dfine-xlarge-coco"),
+        "video",
+    ),
+    "florence2": Model(
+        (hub_dir("florence-community/Florence-2-large-ft"),),
+        hub("florence-community/Florence-2-large-ft"),
+        "video",
+    ),
+    "depth": Model(
+        (hub_dir("depth-anything/Depth-Anything-V2-Small-hf"),),
+        hub("depth-anything/Depth-Anything-V2-Small-hf"),
+        "video",
+    ),
+    "eomt": Model(
+        (hub_dir("tue-mps/ade20k_semantic_eomt_large_512"),),
+        hub("tue-mps/ade20k_semantic_eomt_large_512"),
+        "video",
+    ),
+    # Not an annotator: the two models dvt.find runs.
+    "find": Model(
+        (
+            hub_dir("IDEA-Research/grounding-dino-base"),
+            hub_dir("facebook/sam2.1-hiera-large"),
+        ),
+        both(hub("IDEA-Research/grounding-dino-base"), hub("facebook/sam2.1-hiera-large")),
         "video",
     ),
     "face": Model(

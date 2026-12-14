@@ -822,6 +822,10 @@ video = [
     { name = "tqdm" },
     { name = "transformers" },
 ]
+voice = [
+    { name = "praat-parselmouth" },
+    { name = "soundfile" },
+]
 yolo = [
     { name = "huggingface-hub" },
     { name = "opencv-python" },
@@ -876,6 +880,7 @@ requires-dist = [
     { name = "dvt", extras = ["video"], marker = "extra == 'face'" },
     { name = "dvt", extras = ["video"], marker = "extra == 'yolo'" },
     { name = "dvt", extras = ["video", "face", "yolo", "audio"], marker = "extra == 'all'" },
+    { name = "dvt", extras = ["voice"], marker = "extra == 'audio'" },
     { name = "huggingface-hub", marker = "extra == 'audio'", specifier = ">=1.0" },
     { name = "huggingface-hub", marker = "extra == 'video'", specifier = ">=1.0" },
     { name = "insightface", marker = "extra == 'face'", specifier = ">=1.0.1" },
@@ -888,13 +893,14 @@ requires-dist = [
     { name = "onnxruntime", marker = "extra == 'face'", specifier = ">=1.27.0" },
     { name = "opencv-python", marker = "extra == 'video'", specifier = "==4.13.0.92" },
     { name = "polars", specifier = ">=1.38.1" },
-    { name = "praat-parselmouth", marker = "extra == 'audio'", specifier = ">=0.4.7" },
+    { name = "praat-parselmouth", marker = "extra == 'voice'", specifier = ">=0.4.7" },
     { name = "pyarrow", marker = "extra == 'audio'", specifier = ">=23.0.0" },
     { name = "pyarrow", marker = "extra == 'video'", specifier = ">=23.0.0" },
     { name = "scipy", marker = "extra == 'audio'", specifier = ">=1.17.1" },
     { name = "scipy", marker = "extra == 'video'", specifier = ">=1.17.1" },
     { name = "silero-vad", marker = "extra == 'audio'", specifier = ">=6.2.1" },
     { name = "soundfile", marker = "extra == 'audio'", specifier = ">=0.13" },
+    { name = "soundfile", marker = "extra == 'voice'", specifier = ">=0.13" },
     { name = "torch", marker = "extra == 'audio'", specifier = ">=2.8" },
     { name = "torch", marker = "extra == 'video'", specifier = ">=2.8" },
     { name = "torchaudio", marker = "extra == 'audio'", specifier = ">=2.8" },
@@ -904,7 +910,7 @@ requires-dist = [
     { name = "ultralytics", marker = "extra == 'yolo'", specifier = ">=8.4.117" },
     { name = "whisperx", marker = "extra == 'audio'", specifier = ">=3.8.7rc1" },
 ]
-provides-extras = ["video", "face", "yolo", "audio", "all"]
+provides-extras = ["video", "face", "yolo", "voice", "audio", "all"]
 
 [package.metadata.requires-dev]
 cpu = [

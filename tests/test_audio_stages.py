@@ -4,6 +4,7 @@ voice detector, so what surrounds each model is what is tested."""
 
 import itertools
 import random
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -17,6 +18,7 @@ from conftest import needs_ffmpeg
 from hypothesis import given
 from hypothesis import strategies as st
 
+import dvt
 from dvt import align_paths, audioseg, config, praat, stage_language, words
 from dvt.audio_clock import AUDIO_START
 from dvt.source import Source
@@ -72,6 +74,76 @@ def test_praat_short_stem(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
 def test_praat_needs_start(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="needs the audio start"):
         praat.process_praat(tmp_path / "s.flac", tmp_path / "Film")
+
+
+def test_measure_in_memory() -> None:
+    df = praat.measure(tone(3.0, hz=200.0).astype(np.float64), 16_000)
+    assert df.schema == pl.Schema(praat.SCHEMA)
+    assert df.height == 300
+    voiced = df["f0_hz"].drop_nulls()
+    assert voiced.len() > 200
+    assert voiced.median() == pytest.approx(200.0, rel=0.01)
+
+
+def test_measure_too_short() -> None:
+    df = praat.measure(tone(1.0).astype(np.float64), 16_000)
+    assert df.height == 0
+    assert df.schema == pl.Schema(praat.SCHEMA)
+
+
+@needs_ffmpeg
+def test_voice_of_a_video(tmp_path: Path) -> None:
+    """dvt.voice reads the sound of a video and measures it as it is."""
+    wav = tmp_path / "speech.wav"
+    sf.write(str(wav), tone(3.0, hz=120.0, rate=44_100), 44_100)
+    film = tmp_path / "film.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=size=64x48:duration=3",
+            "-i",
+            str(wav),
+            "-shortest",
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "aac",
+            str(film),
+        ],
+        check=True,
+    )
+    df = dvt.voice(film)
+    assert df.schema == pl.Schema(praat.SCHEMA)
+    assert df["f0_hz"].drop_nulls().median() == pytest.approx(120.0, rel=0.02)
+
+
+@needs_ffmpeg
+def test_voice_of_a_silent_film(tmp_path: Path) -> None:
+    film = tmp_path / "film.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=size=64x48:duration=1",
+            "-c:v",
+            "libx264",
+            str(film),
+        ],
+        check=True,
+    )
+    with pytest.raises(ValueError, match="no sound"):
+        dvt.voice(film)
+    with pytest.raises(FileNotFoundError):
+        dvt.voice(tmp_path / "nothing.mp4")
 
 
 def test_praat_measures_the_tail(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
