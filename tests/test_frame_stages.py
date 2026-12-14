@@ -2,6 +2,8 @@
 the saved frames, and the one decode the sampled stages share."""
 
 import json
+import subprocess
+import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -357,3 +359,28 @@ def test_saved_frames_shrink(tmp_path: Path) -> None:
     img = cv2.imread(str(s.frames / "Film_0000003.jpg"))
     assert img is not None
     assert img.shape == (720, 1280, 3)
+
+
+def test_frame_stages_import_when_asked_for() -> None:
+    stages = video.LazyStages({"needy": ".no_such_stage_module:Stage"})
+    assert "needy" in stages
+    assert list(stages) == ["needy"]
+    with pytest.raises(ImportError):
+        stages["needy"]
+
+
+def test_video_needs_no_stage_extra() -> None:
+    code = (
+        "import sys\n"
+        "sys.modules['insightface'] = sys.modules['ultralytics'] = None\n"
+        "import dvt.video as v\n"
+        "assert 'dvt.face' not in sys.modules\n"
+        "v.check_imports(['metadata'])\n"
+        "try:\n"
+        "    v.check_imports(['face'])\n"
+        "except SystemExit as e:\n"
+        "    assert 'face:' in str(e)\n"
+        "else:\n"
+        "    raise AssertionError('face should be missing')\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)

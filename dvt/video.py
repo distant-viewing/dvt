@@ -3,7 +3,7 @@
 import importlib
 import sys
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator, MutableMapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -17,35 +17,65 @@ from tqdm import tqdm
 
 from . import chroma, container, letterbox, tracks
 from .annotators import ANNOTATORS
-from .embeddings import DinoStage, SiglipBaseStage, SiglipStage
-from .face import FaceStage
 from .frames import create_frames
 from .log import log_finished, log_status
 from .metadata import create_meta
 from .sampling import FrameStage, decoded_frames, sample_grid, stage_gates
-from .saved_frames import FramesStage
 from .shots import create_shots
 from .tools.values import StrPath
-from .vision import DepthStage, DFineStage, EomtStage, FlorenceStage, ImageNetStage
-from .yolo import YoloStage
 
 if TYPE_CHECKING:
     from .source import Source
 
 
-FRAME_STAGES: dict[str, type[FrameStage]] = {
-    "frames_r720": FramesStage,
-    "dino2": DinoStage,
-    "siglip2": SiglipStage,
-    "siglip2_base": SiglipBaseStage,
-    "dino2_imagenet": ImageNetStage,
-    "dfine": DFineStage,
-    "florence2": FlorenceStage,
-    "depth": DepthStage,
-    "eomt": EomtStage,
-    "face": FaceStage,
-    "yolo": YoloStage,
-}
+class LazyStages(MutableMapping[str, type[FrameStage]]):
+    """The frame stages by name, each imported the first time it is asked
+    for. A stage's module imports what only its extra installs (face needs
+    insightface, yolo ultralytics), so importing them all here would make
+    every video annotator, metadata included, need every extra."""
+
+    def __init__(self, paths: dict[str, str]) -> None:
+        self._entries: dict[str, str | type[FrameStage]] = dict(paths)
+
+    def __getitem__(self, name: str) -> type[FrameStage]:
+        entry = self._entries[name]
+        if isinstance(entry, str):
+            module, _, attr = entry.partition(":")
+            entry = getattr(importlib.import_module(module, __package__), attr)
+            self._entries[name] = entry
+        return entry
+
+    def __setitem__(self, name: str, stage: type[FrameStage]) -> None:
+        self._entries[name] = stage
+
+    def __delitem__(self, name: str) -> None:
+        del self._entries[name]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._entries)
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def __contains__(self, name: object) -> bool:
+        return name in self._entries
+
+
+FRAME_STAGES = LazyStages(
+    {
+        "frames_r720": ".saved_frames:FramesStage",
+        "dino2": ".embeddings:DinoStage",
+        "siglip2": ".embeddings:SiglipStage",
+        "siglip2_base": ".embeddings:SiglipBaseStage",
+        "dino2_imagenet": ".vision:ImageNetStage",
+        "dfine": ".vision:DFineStage",
+        "florence2": ".vision:FlorenceStage",
+        "depth": ".vision:DepthStage",
+        "eomt": ".vision:EomtStage",
+        "face": ".face:FaceStage",
+        "yolo": ".yolo:YoloStage",
+    }
+)
 
 
 def check_imports(annotators: Collection[str]) -> None:
@@ -55,8 +85,14 @@ def check_imports(annotators: Collection[str]) -> None:
     needs it, one at a time, for as long as the array runs."""
     missing: list[str] = []
     for name in annotators:
-        stage = FRAME_STAGES.get(name)
-        for module in stage.imports if stage is not None else ():
+        if name not in FRAME_STAGES:
+            continue
+        try:
+            stage = FRAME_STAGES[name]
+        except ImportError as exc:
+            missing.append(f"    {name}: {exc}")
+            continue
+        for module in stage.imports:
             try:
                 importlib.import_module(module)
             except ImportError as exc:
